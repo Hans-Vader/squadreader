@@ -43,7 +43,11 @@ export function fallbackMap(mapName: string | null | undefined): FallbackMap | n
   const hit = cache.get(mapName);
   if (hit !== undefined) return hit;
 
-  const cleaned = mapName.replace(DECORATION, " ");
+  // Underscores are separators, not letters: the game spells a layer
+  // `Hrodna_Border_RAAS_v1` as readily as `Hrodna Border RAAS v1`, and
+  // `\b` does not see a boundary inside `Border_Invasion` because `_` is
+  // a word character — so DECORATION would never strip it.
+  const cleaned = mapName.replace(/_/g, " ").replace(DECORATION, " ");
   let found: FallbackMap | null = BY_NORM.get(norm(cleaned))
     ?? BY_NORM.get(norm(mapName))
     ?? null;

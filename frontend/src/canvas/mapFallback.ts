@@ -14,7 +14,6 @@
 // individual words longest-first, because a clan tag is nearly always shorter
 // than a map name.
 import { MAP_FALLBACKS, type FallbackMap } from "./mapFallbackData";
-import { CUSTOM_MAPS } from "./mapCustomData";
 
 const cache = new Map<string, FallbackMap | null>();
 
@@ -26,9 +25,6 @@ function norm(s: string): string {
 const BY_NORM: Map<string, FallbackMap> = (() => {
   const m = new Map<string, FallbackMap>();
   for (const [id, v] of MAP_FALLBACKS) m.set(norm(id), v);
-  // Modded maps last: custom_maps.json is the operator's own declaration, so
-  // it wins over the generated stock table on a name that is in both.
-  for (const [id, v] of CUSTOM_MAPS) m.set(norm(id), v);
   return m;
 })();
 

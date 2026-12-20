@@ -28,11 +28,9 @@ from __future__ import annotations
 import datetime
 import http.server
 import json
-import logging
 import os
 import re
 import socketserver
-import sys
 import threading
 import time
 import urllib.parse
@@ -83,18 +81,6 @@ _ICON_MIME = {
 # the bare basename (no path, no extension). Restrict to safe chars.
 _SQMAP_NAME_RE = re.compile(r"^[A-Za-z0-9_-]+$")
 _SQMAP_EXTS = (".webp", ".png", ".jpg", ".jpeg")
-
-log = logging.getLogger(__name__)
-
-# Sent with the SPA document only. Player names read out of game memory end up
-# in the JSON the viewer renders, so a future DOM-injection bug there should be
-# a console error, not script execution: no unsafe-inline anywhere. base-uri
-# matters because Vite builds with base "./": every asset URL is
-# document-relative.
-_SPA_CSP = (
-    "default-src 'self'; object-src 'none'; base-uri 'none'; "
-    "frame-ancestors 'none'; form-action 'self'"
-)
 
 
 class _TickBeat:
@@ -354,10 +340,7 @@ def _resolve_sqmap(sqmaps_dir: Path, name: str) -> Optional[Path]:
         seen.add(stem)
         for ext in _SQMAP_EXTS:
             p = sqmaps_dir / f"{stem}{ext}"
-            # os.path.isfile, not Path.is_file: this resolver has no response
-            # to send, and is_file() re-raises EACCES — an unreadable sqmaps
-            # directory would escape _handle_sqmap instead of 404ing.
-            if os.path.isfile(p):
+            if p.is_file():
                 return p
     return None
 
@@ -428,7 +411,6 @@ def _make_handler(
     stale_after_sec: float = 30.0,
     cors_origin: str = "",
     stats_db: Optional[Path] = None,
-    live: Any = None,
 ) -> type[http.server.BaseHTTPRequestHandler]:
 
     # Static layer bounds, for turning heatmap world coordinates into something
@@ -459,35 +441,6 @@ def _make_handler(
         # silence stdlib's per-request logging — too noisy at 5 Hz
         def log_message(self, *_args) -> None:
             pass
-
-        # stdlib's default is "BaseHTTP/0.6 Python/3.x.y" — the interpreter
-        # patch level, on every response, through the proxy and all.
-        def version_string(self) -> str:
-            return "sqreader"
-
-        # Every response path ends here, stdlib's send_error included, so this
-        # is the one place a header for all of them can live.
-        def end_headers(self) -> None:
-            self.send_header("X-Content-Type-Options", "nosniff")
-            super().end_headers()
-
-        def _stats_500(self, e: Exception) -> None:
-            # The exception goes to the operator's log, not into the anonymous
-            # client's status line. log_message is a no-op, so without this a
-            # failing stats DB was invisible server-side.
-            #
-            # A client that hung up mid-response is NOT a stats failure: the
-            # body is written inside the same try as the query, so its
-            # BrokenPipeError lands here. Logging it would bury the signal this
-            # helper exists to raise under routine disconnects, and send_error
-            # would append a second status line to a response that already
-            # sent 200.
-            if isinstance(e, ConnectionError):
-                return
-            # Attacker-controlled, and stdlib accepts a 64KB request line,
-            # while the reader's own container log has no rotation policy.
-            log.warning("stats query failed on %s: %r", self.path[:200], e)
-            self.send_error(500, "stats query failed")
 
         def do_GET(self) -> None:  # noqa: N802 (BaseHTTPRequestHandler API)
             path = self.path.split("?", 1)[0]
@@ -533,8 +486,6 @@ def _make_handler(
                           "/viewer-next", "/viewer-next/") \
                     or path.startswith("/assets/"):
                 self._handle_spa(path)
-            elif live is not None and path.startswith("/api/live/"):
-                live.handle_get(self, path)
             else:
                 self.send_error(404, "no such endpoint")
 
@@ -651,23 +602,9 @@ def _make_handler(
                 self.send_error(400, "icon path escapes root")
                 return
             try:
-                # is_file() belongs INSIDE the try: pathlib ignores ENOENT and
-                # friends but re-raises EACCES, and the wrong-uid mount below
-                # is usually an unreadable DIRECTORY — stat() needs only search
-                # permission on the parent, so a mode-000 file still answers
-                # is_file() while a mode-000 category directory raises. Outside
-                # the try that escapes the handler: no response at all, plus a
-                # traceback, which is what this branch exists to prevent.
-                if not resolved.is_file():
-                    self.send_error(404, "no such icon")
-                    return
                 st = resolved.stat()
                 body = resolved.read_bytes()
-            except OSError as e:
-                # It exists but will not open: a mount with the wrong uid, not
-                # a missing icon. Still a 404 to the client, but the operator
-                # gets the reason rather than a silently iconless UI.
-                log.warning("cannot read icon %s: %r", resolved, e)
+            except FileNotFoundError:
                 self.send_error(404, "no such icon")
                 return
             etag = f'W/"{int(st.st_mtime)}-{st.st_size}"'
@@ -780,27 +717,15 @@ def _make_handler(
             else:
                 self.send_error(404, "no such SPA path")
                 return
-            # `.` and `..` pass the asset charset regex and name a directory.
-            # Rejecting by what the path IS beats catching whatever read_bytes
-            # happens to raise; _resolve_sqmap already gates on is_file().
-            # Inside the try, though — see _handle_icon for why EACCES makes
-            # is_file() itself the thing that raises.
             try:
-                if not target.is_file():
-                    self.send_error(404, f"not found: {target.name}")
-                    return
                 body = target.read_bytes()
-            except OSError as e:
-                # Unreadable rather than absent — see _handle_icon.
-                log.warning("cannot read %s: %r", target, e)
+            except FileNotFoundError:
                 self.send_error(404, f"not found: {target.name}")
                 return
             self.send_response(200)
             self.send_header("Content-Type", ctype)
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", cache)
-            if ctype.startswith("text/html"):
-                self.send_header("Content-Security-Policy", _SPA_CSP)
             self.end_headers()
             self.wfile.write(body)
 
@@ -846,7 +771,7 @@ def _make_handler(
                 from .stats import search_players
                 self._send_json(search_players(db, q, limit))
             except Exception as e:
-                self._stats_500(e)
+                self.send_error(500, f"stats query failed: {e!r}")
 
         def _handle_player_profile(self, tail: str) -> None:
             db = self._stats_db_or_404()
@@ -860,7 +785,7 @@ def _make_handler(
                 from .stats import player_profile
                 prof = player_profile(db, eos)
             except Exception as e:
-                self._stats_500(e)
+                self.send_error(500, f"stats query failed: {e!r}")
                 return
             if prof is None:
                 self.send_error(404, "no such player")
@@ -882,7 +807,7 @@ def _make_handler(
                 from .stats import leaderboard
                 self._send_json(leaderboard(db, stat, limit, period))
             except Exception as e:
-                self._stats_500(e)
+                self.send_error(500, f"stats query failed: {e!r}")
 
         def _handle_weapon_meta(self) -> None:
             db = self._stats_db_or_404()
@@ -898,7 +823,7 @@ def _make_handler(
                 from .stats import weapon_meta
                 self._send_json(weapon_meta(db, period, limit))
             except Exception as e:
-                self._stats_500(e)
+                self.send_error(500, f"stats query failed: {e!r}")
 
         def _handle_layers(self) -> None:
             db = self._stats_db_or_404()
@@ -908,7 +833,7 @@ def _make_handler(
                 from .stats import layers_with_kills
                 self._send_json(layers_with_kills(db))
             except Exception as e:
-                self._stats_500(e)
+                self.send_error(500, f"stats query failed: {e!r}")
 
         def _handle_matches(self) -> None:
             db = self._stats_db_or_404()
@@ -924,7 +849,7 @@ def _make_handler(
                 from .stats import list_matches
                 self._send_json(list_matches(db, limit, period))
             except Exception as e:
-                self._stats_500(e)
+                self.send_error(500, f"stats query failed: {e!r}")
 
         def _handle_match_detail(self, tail: str) -> None:
             db = self._stats_db_or_404()
@@ -938,7 +863,7 @@ def _make_handler(
                 from .stats import match_detail
                 out = match_detail(db, match_id)
             except Exception as e:
-                self._stats_500(e)
+                self.send_error(500, f"stats query failed: {e!r}")
                 return
             if out is None:
                 self.send_error(404, "no such match")
@@ -978,7 +903,7 @@ def _make_handler(
                 out["bounds"] = _layer_bounds(out.get("layerName"))
                 self._send_json(out)
             except Exception as e:
-                self._stats_500(e)
+                self.send_error(500, f"stats query failed: {e!r}")
 
         # ---------- /api/recordings ----------
 
@@ -1197,13 +1122,6 @@ def _make_handler(
                     ConnectionAbortedError):
                 pass
 
-    if live is not None:
-        # Fork-only moderator live map (sqreader/live.py). POST exists only
-        # while it is enabled, so a build without live_password keeps stdlib's 501.
-        def do_POST(self: Any) -> None:  # noqa: N802 (BaseHTTPRequestHandler API)
-            live.handle_post(self, self.path.split("?", 1)[0])
-        _H.do_POST = do_POST  # type: ignore[attr-defined]
-
     return _H
 
 
@@ -1211,17 +1129,6 @@ class _ThreadingHTTPServer(socketserver.ThreadingMixIn,
                            http.server.HTTPServer):
     daemon_threads = True
     allow_reuse_address = True
-
-    def handle_error(self, request, client_address) -> None:
-        # A client that hangs up mid-response — closing the tab on the SPA
-        # bundle, a map texture, a replay — leaves data unread in its receive
-        # buffer and so hangs up with RST, which surfaces in the write. Normal,
-        # but stdlib prints a full traceback for it, which would bury real
-        # errors in the container log. The handler silences its own per-request
-        # logging; this is the same noise one layer up. Only the replay body
-        # catches this itself; every other write path lands here.
-        if not isinstance(sys.exc_info()[1], ConnectionError):
-            super().handle_error(request, client_address)
 
 
 def serve_in_background(host: str, port: int, heartbeat: _TickBeat,
@@ -1233,7 +1140,6 @@ def serve_in_background(host: str, port: int, heartbeat: _TickBeat,
                         stale_after_sec: float = 30.0,
                         cors_origin: str = "",
                         stats_db: Optional[Path] = None,
-                        live: Any = None,
                         ) -> _ThreadingHTTPServer:
     """Bind and start the server on a daemon thread; return the server.
 
@@ -1257,7 +1163,7 @@ def serve_in_background(host: str, port: int, heartbeat: _TickBeat,
         (host, port),
         _make_handler(heartbeat, recordings_dir, meta_cache, icons_dir,
                       sqmaps_dir, frontend_dir, health_provider,
-                      stale_after_sec, cors_origin, stats_db, live=live),
+                      stale_after_sec, cors_origin, stats_db),
     )
     t = threading.Thread(target=srv.serve_forever, daemon=True,
                          name="sqreader-httpsrv")

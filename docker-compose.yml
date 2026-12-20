@@ -36,7 +36,7 @@ services:
       # would mount an empty directory and silently cost you half the kills.
       - ${SQUAD_DATA:?set SQUAD_DATA in .env to your Squad install root — the directory that contains SquadGame/}:/squad:ro
       - sqreader-data:/data
-      # Optional: plugins, alert webhook, central URL, live_password (moderator live map) — and squad_port, the only
+      # Optional: plugins, alert webhook, central URL — and squad_port, the only
       # way to name ONE of several servers in host mode. Picked up automatically.
       # server_id and squad_log_glob are dead here: entrypoint.sh always passes
       # the flags and a flag beats the config; use SERVER_ID / SQUAD_DATA in .env.
@@ -49,8 +49,6 @@ services:
       SQREADER_LOG_LEVEL: ${SQREADER_LOG_LEVEL:-INFO}
       # Only for a config file mounted somewhere OTHER than /app.
       SQREADER_CONFIG: ${SQREADER_CONFIG:-}
-      # Moderator live map: a HASH from `python3 -m sqreader.live hash` (docs/live-map.md).
-      SQREADER_LIVE_PASSWORD_HASH: ${SQREADER_LIVE_PASSWORD_HASH:-}
       RETENTION_INTERVAL: ${RETENTION_INTERVAL:-86400}
       RETENTION_MAX_AGE_DAYS: ${RETENTION_MAX_AGE_DAYS:-90}
       RETENTION_MAX_TOTAL_GB: ${RETENTION_MAX_TOTAL_GB:-150}

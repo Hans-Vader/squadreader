@@ -17,43 +17,6 @@ There are two ways to run it:
 - **[Run it yourself](#run-it-yourself)**: from source or in Docker, with the
   replay viewer and stats served from your own machine. Nothing leaves it.
 
-## About this fork
-
-This is a fork of
-[cagrianilokumus/squadreader](https://github.com/cagrianilokumus/squadreader).
-It follows upstream and adds:
-
-- **A live map for moderators.** Upstream ships no live view, because a map of
-  both teams in real time lets players ghost. Here it is back behind a shared
-  password, for moderators only. The running round plays like a live stream in
-  the replay player: the timeline reaches back to the start of the round, a
-  LIVE button returns to the newest frame, and the next round opens by itself.
-  Logins are throttled, SIGHUP ends every session, and the password can be a
-  scrypt hash in the environment. Without a password the server is the public
-  build, byte for byte. See [docs/live-map.md](docs/live-map.md).
-- **Minimaps for modded and Steam Workshop maps.** Upstream's map table only
-  knows the stock layers, so a workshop map plays back over a bare grid. Here an
-  entry in `data/static/custom_maps.json` and an image in `sqmaps/` fill that
-  in; Hrodna Border ships configured. See
-  [Modded / Steam Workshop maps](#modded--steam-workshop-maps).
-- **Capture-zone labels from the game's own flag text.** A mod built from a
-  copied map keeps the original's actor names, so a zone could be labelled
-  after a place on another map. The name the in-game HUD shows now wins.
-- **A hardened replay server.** The web UI is served with a
-  Content-Security-Policy without `unsafe-inline`, every response carries
-  `X-Content-Type-Options: nosniff`, and the `Server` header no longer names
-  the Python version. A failing stats query is logged for the operator instead
-  of being echoed to the client. An unreadable file or directory (a mount with
-  the wrong owner) answers 404 with a log line saying why, instead of a silent
-  404 or a dropped connection, and a viewer closing the tab mid-download no
-  longer leaves a traceback in the log.
-- **No Google Analytics.** The web UI contacts no third party.
-- **Notes for operators and contributors.**
-  [docs/docker-capabilities.md](docs/docker-capabilities.md) explains why the
-  container needs exactly `SYS_PTRACE` and `DAC_READ_SEARCH`, and
-  [CONTRIBUTING.md](CONTRIBUTING.md) rebuilds the web UI in a throwaway
-  container on a box without Node.
-
 ## Connect your server to squadreader.com
 
 1. Open [squadreader.com/setup](https://squadreader.com/setup), sign in with
@@ -155,6 +118,19 @@ token, because the download is signed with the agent's own credentials:
 curl -fsSL https://squadreader.com/install.sh | sudo bash
 ```
 
+A release that changes how a match is scored needs one more step. A rating is a
+running total and live ELO cannot revise a match it has already applied, so the
+new rule reaches the matches that arrive next while everything already in the
+database keeps the old one. Replay the archive once:
+
+```bash
+sqreader stats-elo-recalc --stats-db stats/player_stats.db
+```
+
+Expect ratings to move for players who have not played since — placement within
+a match is relative, so changing the score mix re-places everybody. The
+changelog says when a release needs this.
+
 ### What leaves your machine
 
 Only finished matches: the final stats and the `.sqrx` replay, once a round is
@@ -185,8 +161,7 @@ unless you run `sqreader enroll`.
   Python process `CAP_SYS_PTRACE` and `CAP_DAC_READ_SEARCH`.
 - A running **Squad dedicated server** on the same host.
 - Node ≥ 18 **only** to rebuild the web UI. A prebuilt `frontend/dist` is
-  committed, so normal use needs no Node. Without Node, build it in a
-  container instead (see [CONTRIBUTING.md](CONTRIBUTING.md)).
+  committed, so normal use needs no Node.
 
 ### From source
 
@@ -497,100 +472,6 @@ Output directories are `serve`/`record` flags (`--recordings-dir`, `--stats-db`,
 `--icons-dir`, `--sqmaps-dir`, `--frontend-dir`) and default next to the repo.
 Example systemd units and an nginx/Caddy reverse-proxy are in [`deploy/`](deploy/).
 
-### Modded / Steam Workshop maps
-
-The bundled map table covers the stock layers. A workshop map is not in it, so
-the recorder attaches no layer to its frames and the viewer draws a bare grid —
-everything else (players, vehicles, markers, kill feed, stats) works as normal.
-
-To give a modded map its minimap, add it to `data/static/custom_maps.json`
-(create it; it is optional and loaded only if present):
-
-```json
-{
-  "Hrodna Border": {
-    "texture":     "HrodnaBorder",
-    "topLeft":     { "x": -200000, "y": -200000 },
-    "bottomRight": { "x":  200000, "y":  200000 }
-  }
-}
-```
-
-Then drop the minimap image next to the stock ones as
-`sqmaps/HrodnaBorder.webp` (`.png`, `.jpg` also work).
-
-- **The key is normally the MAP name, not the layer name** — one entry covers
-  every RAAS/AAS/Invasion/Seed layer of that mod (a single layer can still
-  claim its own entry, see below). Matching ignores case, spaces and underscores
-  and tolerates a community tag in front, so `Hrodna Border` finds both
-  `Hrodna_Border_RAAS_v1` and `SEC 26 Hrodna Border RAAS v1`. A more specific
-  key wins (`Hrodna Border Night` beats `Hrodna Border`), and keys under three
-  characters are ignored so a typo cannot swallow unrelated maps.
-- **`texture` is the filename without extension** and must match
-  `[A-Za-z0-9_-]+` — no spaces.
-- **`topLeft`/`bottomRight` are the minimap's world corners in centimetres.**
-  The SDK requires them to form a square. Ask the mod author for the exact
-  values; failing that, a centred square of the advertised map size is a good
-  first guess (4 km → `±200000`), then check a replay and adjust.
-
-A **layer** name as the key also works and beats the map key. That is for Seed
-and Skirmish layers: Squad plays those on a cropped minimap, so their extent is
-a small box inside the map. Only write one if you have that cropped image — and
-set `mapName`/`mapId` as well, or the layer is filed under its own name instead
-of under its map in recordings and stats. Without an entry the layer falls back
-to the map key and draws on the full minimap: correct, just zoomed out.
-
-What a layer entry must never do is carry the cropped corners from a layer dump
-while pointing at the full-map texture. The image is stretched across whatever
-bounds the entry gives it, so the whole map ends up squeezed into the small box.
-
-An entry that is missing its corners, or whose `texture` the server would
-refuse, is dropped with a warning at startup rather than used — a half-written
-entry hides the map the viewer would otherwise have guessed. Changes are read at
-startup, so restart the reader. In Docker these files are baked into the image
-(`COPY . /app`) — rebuild after adding a map.
-
-#### Cap zones on a modded RAAS layer
-
-The flag shapes come from `data/static/capzones.json`, which
-`scripts/fetch_capzones.py` regenerates from the stock layer list — a modded
-layer is never in it, and an entry pasted in there is gone after the next run.
-Put them in `data/static/custom_capzones.json` instead (also optional, also
-hand-written), keyed by **layer** name, same shape as the generated file:
-
-```json
-{
-  "Hrodna Border RAAS v2": [
-    {
-      "name": "Kowale Hill",
-      "cluster": "A1",
-      "position": { "x": -92905.4, "y": -148918.5 },
-      "geometry": [{ "type": "sphere", "dx": 0, "dy": 0, "radius": 7610.2 }]
-    }
-  ]
-}
-```
-
-This one is keyed per layer, not per map: RAAS v1 and v2 are different flag
-sets, so each layer needs its own entry. Case, spaces and underscores are
-ignored, but unlike the map keys above the key is the WHOLE layer name — a tag
-in front of it is not tolerated. Take that name from `gameState.mapName` in a
-recording, not from a layer dump: SquadCalc prefixes a modded layer with its mod
-tag (`SU Hrodna Border RAAS v2`) and the game reports it without
-(`Hrodna Border RAAS v2`). An entry wins over the generated table. If you have
-the mod's layer dump in SquadCalc's `/api/get/layer` shape, `extract_capzone_data`
-in `sqreader/squad/capzones.py` turns it into exactly this list.
-
-Known gaps:
-
-- **Cap-zone geometry has no upstream source for modded layers.** SquadCalc,
-  which feeds the generated table, does not carry workshop layers, so RAAS
-  flags stay unrendered until someone writes the file above. AAS layers are
-  unaffected — there the live capture zones carry their own positions.
-- **Overriding a stock layer** (by naming it exactly) replaces its extent, but
-  its cap zones keep the stock layer's coordinates unless you override those in
-  `custom_capzones.json` as well. Expect the flags to sit wrong otherwise.
-
 ## Commands
 
 | Command | What it does |
@@ -640,7 +521,6 @@ See [PRIVACY.md](PRIVACY.md) for what is stored, how long, and how to delete it.
   way.
 - **One game server per reader instance.** Run one instance per server; the
   installer sets that up for you.
-- **Modded maps need a hand-written entry.** Bounds and minimap for a workshop map cannot be derived from the game; see [Modded / Steam Workshop maps](#modded--steam-workshop-maps).
 
 ## Legal
 

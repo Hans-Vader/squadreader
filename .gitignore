@@ -24,8 +24,7 @@ frontend/node_modules/
 frontend/dist-ssr/
 node_modules/
 # NOTE: frontend/dist/ IS committed (prebuilt SPA) so the tool runs without a
-# Node toolchain. Rebuild with `npm run build` (or the docker run one-liner in
-# CONTRIBUTING.md) after changing the web UI, and commit the result.
+# Node toolchain. Rebuild with `npm run build` after changing the web UI.
 
 # Editor / OS
 .vscode/
@@ -81,9 +80,6 @@ build/
 # filenames. The result installs as a blank page. Re-include it explicitly.
 !frontend/dist/
 !frontend/dist/**
-
-# SDD execution scratch (ledger, briefs, review packages)
-.superpowers/
 
 # Per-host compose changes (see README, "Local overrides")
 docker-compose.override.yml

@@ -9,7 +9,6 @@ import { fetchLeaderboard } from "../api/playerStats";
 import { fallbackMap } from "../canvas/mapFallback";
 import logoUrl from "../assets/dcn.png";
 import type { RecordingMeta, LeaderRow } from "../state/types";
-import { LiveEntry } from "../live/LiveAccess";
 
 // The backend serves the SPA at `/` and its build output under `/assets/` —
 // and 404s everything else (httpsrv.py's do_GET ladder). So the landing
@@ -36,12 +35,11 @@ function fmtDur(sec: number | null): string {
 
 /** Minimap thumbnail for a tile, or undefined when we ship no image for that
  *  map. Same lookup the canvas uses for recordings without a layer block, but
- *  pointed at the small copies from scripts/gen_map_thumbs.py — the real
+ *  pointed at the small copies from scripts/gen_map_assets.py — the real
  *  sqmaps are 2.5-6.4 MB each and six of them are on this page.
  *
- *  Covers modded maps too — fallbackMap merges custom_maps.json. A map in
- *  neither table resolves to nothing and its tile just shows the layer name
- *  on the dark card. */
+ *  A map the table does not know resolves to nothing and its tile just
+ *  shows the layer name on the dark card. */
 function thumbUrl(r: RecordingMeta): string | undefined {
   const m = fallbackMap(r.mapName) ?? fallbackMap(r.layerName);
   return m ? THUMBS[`../assets/thumbs/${m.texture}.webp`] : undefined;
@@ -95,7 +93,6 @@ export function Home() {
               <span className="hm-status-dot" />
               {online ? "Server online" : "Archiv"}
             </span>
-            <LiveEntry />
             <button className="btn btn-ghost" onClick={() => showModal("player-stats")}>Statistiken</button>
             <button className="btn btn-primary" onClick={() => showModal("recording-picker")}>Alle Aufzeichnungen</button>
           </nav>

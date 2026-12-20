@@ -7,11 +7,9 @@
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { MAP_FALLBACKS } from "../canvas/mapFallbackData.ts";
-import { CUSTOM_MAPS } from "../canvas/mapCustomData.ts";
 import { fallbackMap } from "../canvas/mapFallback.ts";
 
-// Stock maps and the operator's modded ones are one lookup, so one check.
-const ALL = [...MAP_FALLBACKS, ...CUSTOM_MAPS] as [string, { texture: string }][];
+const ALL = [...MAP_FALLBACKS] as [string, { texture: string }][];
 
 let passed = 0, failed = 0;
 function ok(cond: unknown, msg: string) {
@@ -21,7 +19,7 @@ function ok(cond: unknown, msg: string) {
 // cwd is frontend/ (npm test). Fail loudly rather than pass vacuously if not.
 const dir = join(process.cwd(), "src", "assets", "thumbs");
 if (!existsSync(dir)) {
-  console.error(`missing thumbnail dir ${dir} — run scripts/gen_map_thumbs.py`);
+  console.error(`missing thumbnail dir ${dir} — run scripts/gen_map_assets.py`);
   process.exit(1);
 }
 
@@ -44,8 +42,8 @@ for (const [layer, texture] of [
   ["Narva RAAS v1", "Narva"],
   ["SEC 26 Sumari AAS v1", "Sumari"],
   ["Gorodok Invasion v1", "Gorodok_fmodel"],
-  ["Hrodna Border RAAS v1", "HrodnaBorder"],   // modded, from custom_maps.json
-  ["Hrodna_Border_Invasion_v2", "HrodnaBorder"],
+  ["Oskil River RAAS v1", "OskilRiver"],
+  ["Oskil_River_Invasion_v2", "OskilRiver"],   // underscores, as the game spells some
 ] as [string, string][]) {
   const m = fallbackMap(layer);
   ok(m?.texture === texture, `${layer} → ${m?.texture ?? "null"}, expected ${texture}`);

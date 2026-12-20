@@ -49,10 +49,10 @@
 	# pin outlives the certificate that justified it: while a cert is invalid
 	# — a lost caddy-data volume plus Let's Encrypt's weekly limit, or the
 	# staging CA above — a pinned browser has no "proceed anyway" to click,
-	# and the only way to lift a pin is max-age=0 over WORKING HTTPS. The only
-	# login is the optional moderator live map (docs/live-map.md), so a year of
-	# that trade buys little. Raise it once renewals have been boring for a
-	# while; 31536000 if you intend to preload.
+	# and the only way to lift a pin is max-age=0 over WORKING HTTPS. This
+	# site has no login and no cookies, so a year of that trade buys little.
+	# Raise it once renewals have been boring for a while; 31536000 if you
+	# intend to preload.
 	#
 	# Lifting a pin browsers already cached: deleting the header does nothing,
 	# serve max-age=0 over HTTPS until they re-visit:
@@ -60,11 +60,9 @@
 	{$SQREADER_HSTS:header Strict-Transport-Security "max-age=2592000"}
 	header -Server
 
-	# JSON access log to stderr (`docker compose logs proxy`), the only full
-	# request record in the stack: the Python server's per-request log is a
-	# deliberate no-op, and the optional moderator live map logs only its own
-	# logins and streams (PRIVACY.md). Rotated by the `logging:` block in
-	# docker-compose.proxy.yml.
+	# JSON access log to stderr (`docker compose logs proxy`), the only request
+	# record in the stack: the Python server's per-request log is a deliberate
+	# no-op. Rotated by the `logging:` block in docker-compose.proxy.yml.
 	#
 	# It logs the request URI, and /api/players/<eosId>, /api/players?q=<name>
 	# and /api/match/<id> put player identifiers THERE — so this line, not the

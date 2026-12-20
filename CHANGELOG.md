@@ -7,23 +7,15 @@ follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
-- Modded and Steam Workshop maps can be given a minimap. The bundled map table
-  is built from sources that only know the stock layers, so a workshop map
-  recorded fine but played back over a bare grid. An optional
-  `data/static/custom_maps.json` now fills that in, keyed by map name rather
-  than layer name - one entry covers every RAAS/AAS/Invasion/Seed layer of a
-  mod, and the match ignores case, spaces and underscores because how the game
-  spells a modded layer is not knowable until it has run once. See the README
-  for the format and for where the two corner numbers come from.
-- Their RAAS flags can be drawn too: `data/static/custom_capzones.json` holds
-  the cap-zone shapes of a modded layer, keyed by layer name, and wins over the
-  generated `capzones.json` that `scripts/fetch_capzones.py` rewrites.
+- Oskil River, the map Squad 10.7 brings. Its nine layers (AAS, RAAS and
+  Invasion v1/v2, Skirmish v1, Seed v1/v2) get bounds, objectives and the
+  minimap, all taken from SquadCalc like the other maps. Its Automation layer
+  is not on SquadCalc; a replay of it still finds the map by its name.
 
-### Changed
-- The Google Analytics tag inherited from upstream is gone, so the web UI no
-  longer contacts Google - which is what PRIVACY.md already promised. A test
-  checks that `frontend/dist/index.html` ships no inline script, so adding one
-  fails the test instead of being silently blocked by the CSP.
+### Fixed
+- `scripts/fetch_capzones.py --only` (and `--limit`) wrote just the layers it
+  had processed and dropped every other layer from `capzones.json`. A filtered
+  run now adds to the file; only a full run rebuilds it.
 
 ## [1.4.10] - 2026-10-18
 
@@ -45,6 +37,36 @@ follows [Semantic Versioning](https://semver.org/).
 - The home footer links to the GitHub repository (#13, r4b2).
 
 ### Fixed
+- A torn read of the team-kill counter latched into a match total for good.
+  The shared sanity ceiling for counter stats is 5000, which is nowhere near
+  what a round of Squad can produce: measured over 97,902 rounds with at least
+  one team kill, the counts run 1, 2, 3 ... 14, 18, 26, 33, 36, 37 and then
+  stop, and the next values on record are 84, 281, 464 (four times), 2304 and
+  4738 - the same adjacent-int32 junk band that already has `vehicle_kills` on
+  its own ceiling. Because counters are kept with MAX, one bad tick fixed the
+  figure for the rest of the match. `team_kills` now has its own ceiling in the
+  empty gap between a griefer and a garbage read.
+- A single team kill could erase a whole match from a player's rating. The two
+  penalties were absolute totals while every component they are subtracted from
+  is a rate per minute, so they grew with the length of the round - the median
+  penalty of a 35-minute player was twice a 25-minute one's for the same
+  standard of play - and one team kill at 0.25 outweighed the entire median
+  performance of 0.282. The score was then floored at zero, which looked like a
+  safety net and was an eraser: measured over a live archive it was collapsing
+  23.6% of all rated player-matches, 94,514 of them and not one with a raw score
+  of zero, into a single tie at exactly 0.0 that the percentile could not break,
+  and 67.5% of every round containing one team kill landed there, level with
+  players who never left main. One player won a forty-minute round, scored 1820
+  on the objective, and the rating moved him nothing: his penalty came to 0.5000
+  against a raw score of 0.4995, which dropped him from the 89th percentile of
+  that match to the 9th. The penalties are rates now and there is no floor -
+  only the order of these scores is ever read, and a ruinous round has to be
+  allowed to sort below a blank one. A team kill still costs what eight deaths
+  do, as it always did. Removing the floor exposed what it had been hiding:
+  both counters are read out of the game and both tear, one round on record
+  claiming 4738 team kills and another 461 deaths, so each is now capped at a
+  rate above the 99.9th percentile of real play. Run `stats-elo-recalc` after
+  updating; live ELO cannot revise matches it has already applied.
 - On a map change the reader could read memory that no longer held what it
   had held a moment before, and wrote it down: player rows with empty ids,
   names of stray characters and teams in the millions, markers of type "None"

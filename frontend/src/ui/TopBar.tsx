@@ -6,9 +6,7 @@ import { useEffect, useState } from "react";
 import { useViewerStore } from "../state/viewerStore";
 import { ClipRecorder } from "./ClipRecorder";
 import { SettingsMenu } from "./SettingsMenu";
-import { LiveControls } from "../live/LiveAccess";
 import { fmtDayMonth } from "../format";
-import { isLiveId } from "../api/recordings";
 
 export function TopBar() {
   const status = useViewerStore((s) => s.status);
@@ -20,7 +18,6 @@ export function TopBar() {
   const mode = useViewerStore((s) => s.mode);
   const replayId = useViewerStore((s) => s.replay.id);
   const setMode = useViewerStore((s) => s.setMode);
-  const live = isLiveId(replayId);
   const timelineVisible = useViewerStore((s) => s.timelineVisible);
   const toggleTimeline = useViewerStore((s) => s.toggleTimeline);
 
@@ -60,7 +57,7 @@ export function TopBar() {
                  : ageSec > 30 ? "bad"
                  : ageSec > 8  ? "warn" : "";
 
-  const statusClass = live || status === "live" ? "live"
+  const statusClass = status === "live" ? "live"
                     : status === "reconnecting" ? "bad"
                     : status === "replay" ? "warn"
                     : "warn";
@@ -97,7 +94,7 @@ export function TopBar() {
             BETA
           </span>
           <span className={"pill " + statusClass}>
-            {mode === "replay" ? (live ? "live" : "replay") : (STATUS_TR[status] ?? status)}
+            {mode === "replay" ? "replay" : (STATUS_TR[status] ?? status)}
           </span></div>
         {/* Which match am I watching? The opaque match id used to be the only
             answer the player chrome gave — unreadable, unmemorable, and no
@@ -121,7 +118,7 @@ export function TopBar() {
       </div>
       <div id="controls">
         {/* Exit-replay: back to the landing page. Only while watching. */}
-        {mode === "replay" && !live && (
+        {mode === "replay" && (
           <button className="tb-back" onClick={goBack}
                   title="Back to the landing page">← Back</button>
         )}
@@ -137,7 +134,6 @@ export function TopBar() {
         )}
         <button onClick={() => resetView()}
                 title={`Fit the map (F) · zoom ${view.zoom.toFixed(1)}×`}>Fit</button>
-        <LiveControls />
         <ClipRecorder />
         <SettingsMenu />
       </div>

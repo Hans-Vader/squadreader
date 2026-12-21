@@ -1,5 +1,5 @@
 // Landing / selection page. Brand bar (status + stats + recordings) + recent
-// matches as minimap tiles, each with its own top three by score (click =
+// matches as minimap tiles, each with its own top ten by score (click =
 // watch replay). Rendered instead of the map when mode === "home". Data comes
 // from the existing stats/recordings API — this build has no live stream.
 import { useEffect, useState } from "react";
@@ -49,7 +49,7 @@ function thumbUrl(r: RecordingMeta): string | undefined {
 const showModal = (id: string) =>
   (document.getElementById(id) as HTMLDialogElement | null)?.showModal();
 
-/** The match's three best players by score, from its stats scoreboard
+/** The match's ten best players by score, from its stats scoreboard
  *  (/api/match/<id>, public even with leaderboard_public: false). Renders
  *  nothing while loading, or when the stats DB has no such match. Spans only:
  *  it sits inside the tile's <button>. */
@@ -57,7 +57,7 @@ function MatchTop({ matchId }: { matchId: string }) {
   const [rows, setRows] = useState<MatchDetailPlayer[]>([]);
   useEffect(() => {
     fetchMatchDetail(matchId)
-      .then((m) => setRows([...m.players].sort((a, b) => b.score - a.score).slice(0, 3)))
+      .then((m) => setRows([...m.players].sort((a, b) => b.score - a.score).slice(0, 10)))
       .catch(() => {});
   }, [matchId]);
   if (!rows.length) return null;

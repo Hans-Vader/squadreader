@@ -3010,10 +3010,10 @@ html, body, #root {
 #home .hm-meta { display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: var(--ink-faint); font-size: 11px; font-variant-numeric: tabular-nums; }
 #home .hm-meta-sp { flex: 1; }
 
-/* The match's top three by score, under the meta line. */
+/* The match's top ten by score, under the meta line. */
 #home .hm-top { display: block; border-top: 1px solid var(--border); padding: 8px 12px 10px; }
 #home .hm-top-row { display: flex; align-items: baseline; gap: 8px; padding: 2px 0; font-size: 12px; }
-#home .hm-top-rank { width: 10px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+#home .hm-top-rank { width: 14px; text-align: right; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
 #home .hm-top-name { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #home .hm-clan { color: var(--ink-faint); margin-right: 5px; }
 #home .hm-top-val { font-weight: 650; font-variant-numeric: tabular-nums; }

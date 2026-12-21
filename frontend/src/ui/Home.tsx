@@ -1,14 +1,15 @@
 // Landing / selection page. Brand bar (status + stats + recordings) + recent
-// matches as minimap tiles (click = watch replay) + top players (click =
-// stats). Rendered instead of the map when mode === "home". Data comes from
-// the existing stats/recordings API — this build has no live stream.
+// matches as minimap tiles, each with its own top three by score (click =
+// watch replay). Rendered instead of the map when mode === "home". Data comes
+// from the existing stats/recordings API — this build has no live stream.
 import { useEffect, useState } from "react";
 import { useViewerStore } from "../state/viewerStore";
 import { listRecordings } from "../api/recordings";
-import { fetchLeaderboard } from "../api/playerStats";
+import { fetchMatchDetail } from "../api/playerStats";
 import { fallbackMap } from "../canvas/mapFallback";
+import { fmtInt } from "../format";
 import logoUrl from "../assets/dcn.png";
-import type { RecordingMeta, LeaderRow } from "../state/types";
+import type { RecordingMeta, MatchDetailPlayer } from "../state/types";
 
 // The backend serves the SPA at `/` and its build output under `/assets/` —
 // and 404s everything else (httpsrv.py's do_GET ladder). So the landing
@@ -48,22 +49,43 @@ function thumbUrl(r: RecordingMeta): string | undefined {
 const showModal = (id: string) =>
   (document.getElementById(id) as HTMLDialogElement | null)?.showModal();
 
+/** The match's three best players by score, from its stats scoreboard
+ *  (/api/match/<id>, public even with leaderboard_public: false). Renders
+ *  nothing while loading, or when the stats DB has no such match. Spans only:
+ *  it sits inside the tile's <button>. */
+function MatchTop({ matchId }: { matchId: string }) {
+  const [rows, setRows] = useState<MatchDetailPlayer[]>([]);
+  useEffect(() => {
+    fetchMatchDetail(matchId)
+      .then((m) => setRows([...m.players].sort((a, b) => b.score - a.score).slice(0, 3)))
+      .catch(() => {});
+  }, [matchId]);
+  if (!rows.length) return null;
+  return (
+    <span className="hm-top">
+      {rows.map((p, i) => (
+        <span key={p.eos_id} className="hm-top-row">
+          <span className="hm-top-rank">{i + 1}</span>
+          <span className="hm-top-name">
+            {p.clan_tag && <span className="hm-clan">[{p.clan_tag}]</span>}
+            {p.name ?? "?"}
+          </span>
+          <span className="hm-top-val">{fmtInt(p.score)}<span className="hm-top-k"> Pkt</span></span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
 export function Home() {
   const canLive = useViewerStore((s) => s.canLive);
   const setMode = useViewerStore((s) => s.setMode);
   const openReplay = useViewerStore((s) => s.openReplay);
 
   const [recs, setRecs] = useState<RecordingMeta[] | null>(null);
-  const [top, setTop] = useState<LeaderRow[] | null>(null);
-  // The server 404s the leaderboard when its operator set leaderboard_public: false.
-  const [lbHidden, setLbHidden] = useState(false);
 
   useEffect(() => {
     listRecordings().then(setRecs).catch(() => setRecs([]));
-    fetchLeaderboard("kills", 6, "alltime").then(setTop).catch((e) => {
-      setTop([]);
-      if (String(e?.message) === "HTTP 404") setLbHidden(true);
-    });
   }, []);
 
   const online = canLive !== false; // null (still probing) or true → assume online
@@ -125,30 +147,13 @@ export function Home() {
                   <span className="hm-meta-sp" />
                   <span>{fmtDate(r.endedAtUtc ?? r.startedAtUtc)}</span>
                 </span>
+                {/* The replay id is the match id (the stats dialog links
+                    ?id=<match_id>), so it stands in when the sidecar has none. */}
+                <MatchTop matchId={r.matchId ?? r.id} />
               </button>
             );
           })}
         </div>
-
-        {!lbHidden && <section className="hm-strip">
-          <div className="hm-sect-h">
-            <span className="hm-lbl">Top Spieler</span>
-            <span className="hm-lbl">Allzeit</span>
-          </div>
-          <div className="hm-players">
-            {top === null && <div className="hm-empty">Laden…</div>}
-            {top !== null && top.length === 0 && <div className="hm-empty">Keine Daten.</div>}
-            {(top ?? []).map((p) => (
-              <button key={p.eos_id} className="hm-p" onClick={() => showModal("player-stats")}>
-                <span className="hm-pname">
-                  {p.last_clan_tag && <span className="hm-clan">[{p.last_clan_tag}]</span>}
-                  {p.last_name ?? "?"}
-                </span>
-                <span className="hm-pval">{p.value}<span className="hm-pval-k"> Kills</span></span>
-              </button>
-            ))}
-          </div>
-        </section>}
 
         <footer className="hm-foot">
           <a href="https://github.com/cagrianilokumus/squadreader"

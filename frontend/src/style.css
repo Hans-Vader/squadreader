@@ -2986,15 +2986,18 @@ html, body, #root {
 #home .hm-empty { grid-column: 1 / -1; padding: 30px; text-align: center; color: var(--ink-faint); font-size: 13px; }
 
 #home .hm-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
-#home .hm-tile, #home .hm-p {
-  display: block; width: 100%; text-align: left; cursor: pointer;
+/* Column flex, not block: the grid stretches a tile to its row's tallest (they
+   differ by how many top-player rows they have), and a stretched <button>
+   centres its content vertically, pushing the minimap down. */
+#home .hm-tile {
+  display: flex; flex-direction: column; width: 100%; text-align: left; cursor: pointer;
   font: inherit; color: inherit; padding: 0;
   background: var(--surface-1); border: 1px solid var(--border);
   border-radius: var(--radius); overflow: hidden;
 }
 #home .hm-tile { transition: border-color 140ms; }
 #home .hm-tile:hover { border-color: var(--border-strong); }
-#home .hm-tile:focus-visible, #home .hm-p:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
+#home .hm-tile:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--accent-ring); }
 
 /* Minimap thumbnail, in its own colours. Only slightly dimmed, so the wall of
    them still sits back behind the gray chrome; full brightness on hover. */
@@ -3007,24 +3010,23 @@ html, body, #root {
 #home .hm-meta { display: flex; align-items: center; gap: 10px; padding: 10px 12px; color: var(--ink-faint); font-size: 11px; font-variant-numeric: tabular-nums; }
 #home .hm-meta-sp { flex: 1; }
 
-#home .hm-strip { margin-top: 34px; border-top: 1px solid var(--border); padding-top: 18px; }
-#home .hm-players { display: grid; grid-template-columns: repeat(6, 1fr); gap: 10px; }
-#home .hm-p { padding: 11px 12px; }
-#home .hm-p:hover { background: var(--surface-2); }
-#home .hm-pname { display: block; font-size: 12px; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The match's top three by score, under the meta line. */
+#home .hm-top { display: block; border-top: 1px solid var(--border); padding: 8px 12px 10px; }
+#home .hm-top-row { display: flex; align-items: baseline; gap: 8px; padding: 2px 0; font-size: 12px; }
+#home .hm-top-rank { width: 10px; color: var(--ink-faint); font-variant-numeric: tabular-nums; }
+#home .hm-top-name { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #home .hm-clan { color: var(--ink-faint); margin-right: 5px; }
-#home .hm-pval { display: block; margin-top: 3px; font-size: 16px; font-weight: 650; font-variant-numeric: tabular-nums; }
-#home .hm-pval-k { font-size: 10px; color: var(--ink-faint); font-weight: 400; }
+#home .hm-top-val { font-weight: 650; font-variant-numeric: tabular-nums; }
+#home .hm-top-k { font-size: 10px; color: var(--ink-faint); font-weight: 400; }
 #home .hm-foot { margin-top: 34px; text-align: center; font-size: 11px; color: var(--ink-faint); }
 #home .hm-foot a { color: inherit; }
 #home .hm-foot a:hover { color: var(--ink); }
 
 @media (max-width: 900px) {
   #home .hm-grid { grid-template-columns: repeat(2, 1fr); }
-  #home .hm-players { grid-template-columns: repeat(3, 1fr); }
 }
 @media (max-width: 620px) {
-  #home .hm-grid, #home .hm-players { grid-template-columns: 1fr; }
+  #home .hm-grid { grid-template-columns: 1fr; }
   #home .hm-bar { flex-wrap: wrap; }
 }
 

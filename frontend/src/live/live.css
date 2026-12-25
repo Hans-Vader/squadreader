@@ -45,5 +45,29 @@
   border-color: color-mix(in srgb, var(--bad) 50%, transparent);
 }
 #controls .live-edge:disabled { cursor: default; opacity: 1; }
+
+/* The three live buttons make the controls row about 160px longer than the
+   replay viewer's. The match strip is centred and up to ~600px wide, so the
+   row ran in under it on anything narrower than ~1960px and hid "Scoreboard".
+   Below that width the three sit in a second row of the same box, and the
+   player search moves down by that row. The row is the box's bottom padding:
+   a wrapped flex row would keep the box as wide as all buttons side by side.
+   26px is a button's height (style.css gives .settings-btn the same), 6px the
+   gap, 5px the box's own padding. */
+#controls .live-ctl { display: contents; }
+@media (max-width: 1959px) {
+  #controls:has(.live-ctl) { padding-bottom: calc(5px + 6px + 26px); }
+  #controls .live-ctl {
+    position: absolute; right: 7px; bottom: 5px;
+    display: flex; gap: 6px;
+  }
+  :root:has(#controls .live-ctl) .player-search { top: 94px; }
+}
+/* A phone: style.css starts the controls from the left, under the match
+   strip, and puts the search under one row of them. */
+@media (max-width: 560px) {
+  #controls .live-ctl { left: 7px; right: auto; }
+  :root:has(#controls .live-ctl) .player-search { top: 152px; }
+}
 /* The wait between rounds; LiveAccess sits outside #stage, hence fixed. */
 #live-waiting { position: fixed; }

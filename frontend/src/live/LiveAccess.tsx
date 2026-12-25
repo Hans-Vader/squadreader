@@ -324,13 +324,15 @@ export function LiveControls() {
     useLive.setState({ access: "anon" });
     exitLive();
   };
+  // One element around the three, so live.css can give them a row of their own
+  // where the controls row would run in under the match strip.
   return (
-    <>
+    <span className="live-ctl">
       <button className="tb-back" onClick={exitLive} title="zur Startseite">← Zurück</button>
       <button className={"live-edge" + (atLive ? " on" : "")} disabled={atLive}
               onClick={() => { void goLive(); }}
               title={atLive ? "live" : "zum Live-Rand springen"}>● LIVE</button>
       <button onClick={() => { void signOut(); }} title="Live-Sitzung beenden">Abmelden</button>
-    </>
+    </span>
   );
 }

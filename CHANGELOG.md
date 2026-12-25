@@ -7,6 +7,16 @@ follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Streamer tools, for showing the map on a stream during a round and after
+  it. Nothing changes until the Stream button at the bottom left of the player
+  is pressed. Then: lines for the round's events, hotspots where the fighting
+  is, a momentum bar with a projected end, kill lines with the distance of a
+  long shot, a tint for who holds which ground, a pen, bookmarks set with `B`
+  that carry over from the live round to its recording, a highlight reel, a
+  time-lapse with the ticket lines, an end card that saves as PNG, a link to
+  a moment of a replay, a clean 16:9 feed, and the kill feed or the match
+  strip alone on a transparent page for an OBS browser source. See
+  [docs/streamer-tools.md](docs/streamer-tools.md).
 - A live map for moderators. Upstream ships no live view, because a map of
   both teams in real time lets players ghost. Here the running round plays in
   the replay player behind a shared password: a LIVE button returns to the

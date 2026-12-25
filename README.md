@@ -30,6 +30,12 @@ opens by itself. Logins are throttled, SIGHUP ends every session, and the
 password can be a scrypt hash in the environment. Without a password the server
 is the public build, byte for byte. See [docs/live-map.md](docs/live-map.md).
 
+It also adds **tools for streamers**, all behind one Stream button in the
+player: event lines, hotspots, a momentum bar, kill lines, a front-line tint, a
+pen, bookmarks, a highlight reel, a time-lapse, an end card, links to a moment,
+and a clean feed and single overlays for OBS. See
+[docs/streamer-tools.md](docs/streamer-tools.md).
+
 ## Connect your server to squadreader.com
 
 1. Open [squadreader.com/setup](https://squadreader.com/setup), sign in with

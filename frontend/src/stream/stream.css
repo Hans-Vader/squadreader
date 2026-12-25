@@ -1,0 +1,211 @@
+/* The streamer tools. Fork-only. Everything is prefixed stream-, and the few
+   rules that touch the player's own elements only apply under a class this
+   feature puts on <html> itself (stream-clean, stream-overlay, ...). */
+
+/* ---- the dock: the Stream button, and its tools above it -------------------
+   Bottom left is the one corner the player leaves free: the server box is top
+   left, the controls and the search top right, the kill feed bottom right and
+   the timeline in the middle. Above the detail panels (z 10), so the tools
+   stay reachable while a player's panel is open. */
+.stream-dock {
+  position: absolute; left: 8px; bottom: 10px; z-index: 11;
+  width: 236px;
+  display: flex; flex-direction: column-reverse; gap: 6px;
+  pointer-events: none;
+}
+.stream-dock > * { pointer-events: auto; }
+/* From 1579px down style.css runs the timeline from the left edge: stand on
+   top of it, the way the kill feed does further down (--tl-h is the
+   timeline's measured height). */
+@media (max-width: 1579px) {
+  .stream-dock { bottom: calc(var(--tl-h, 0px) + 18px); }
+}
+/* A caster's tool, for a desk: not offered on a tablet or a phone. */
+@media (max-width: 900px) {
+  .stream-dock { display: none; }
+}
+
+.stream-bar { display: flex; gap: 6px; }
+.stream-dock button {
+  background: var(--surface-2); color: var(--ink);
+  border: 1px solid var(--glass-brd); border-radius: var(--radius-chip);
+  padding: 4px 9px; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.stream-dock button:hover:not(:disabled) {
+  border-color: var(--accent); color: var(--accent); background: var(--accent-weak);
+}
+.stream-dock button:disabled { opacity: 0.45; cursor: default; }
+.stream-dock button.on,
+.stream-dock button.on:hover:not(:disabled) {
+  background: var(--accent); color: var(--on-accent); border-color: var(--accent);
+}
+.stream-dock .stream-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 5px 11px; box-shadow: var(--shadow-sm);
+}
+.stream-dock .stream-fold { color: var(--ink-mute); font-weight: 500; box-shadow: var(--shadow-sm); }
+
+.stream-body {
+  background: var(--surface-1);
+  border: 1px solid var(--glass-brd); border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 4px 10px 10px;
+  font-size: 12px; color: var(--ink);
+  max-height: calc(100vh - 190px - var(--tl-h, 0px)); overflow-y: auto;
+  scrollbar-width: thin; scrollbar-color: var(--glass-brd) transparent;
+}
+.stream-body h4 {
+  margin: 10px 0 5px; font-size: 10px; font-weight: 700; letter-spacing: 0.08em;
+  text-transform: uppercase; color: var(--ink-mute);
+}
+.stream-row {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 2px 0; cursor: pointer;
+}
+.stream-row input { accent-color: var(--accent); cursor: pointer; margin: 0; }
+.stream-btns { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; margin-bottom: 5px; }
+.stream-gap { flex: 1; }
+.stream-lbl { color: var(--ink-mute); font-size: 11px; }
+.stream-dock .stream-swatch {
+  width: 20px; height: 20px; padding: 0; border-radius: 50%;
+  border: 2px solid var(--surface-1); outline: 1px solid var(--border-strong);
+}
+.stream-dock .stream-swatch.on,
+.stream-dock .stream-swatch.on:hover:not(:disabled) { outline: 2px solid var(--ink); border-color: var(--surface-1); }
+.stream-mark { display: flex; gap: 5px; margin-bottom: 4px; }
+.stream-mark button:first-child { flex: 1; text-align: left; font-variant-numeric: tabular-nums; }
+.stream-link {
+  width: 100%; box-sizing: border-box; margin-top: 2px;
+  background: var(--surface-2); color: var(--ink-mute);
+  border: 1px solid var(--glass-brd); border-radius: var(--radius-sm);
+  padding: 4px 6px; font: inherit; font-size: 11px;
+}
+
+/* ---- lower thirds: events, confirmations, the reel's title ------------------ */
+.stream-lower {
+  position: absolute; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--tl-h, 0px) + 26px);
+  z-index: 8; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+}
+.stream-toast {
+  display: flex; align-items: baseline; gap: 10px;
+  background: rgba(9, 11, 15, 0.93);
+  border: 1px solid var(--border-strong);
+  border-left: 5px solid var(--tc, var(--accent));
+  border-radius: var(--radius-sm);
+  padding: 8px 16px 8px 12px;
+  font-size: 16px; font-weight: 600; color: var(--ink); white-space: nowrap;
+  box-shadow: var(--shadow);
+  animation: stream-in 0.35s ease-out;
+}
+.stream-tag { font-size: 11px; font-weight: 800; letter-spacing: 0.08em; color: var(--tc); }
+.stream-at { color: var(--ink-mute); font-weight: 500; font-variant-numeric: tabular-nums; }
+.stream-note { font-size: 13px; font-weight: 500; }
+.stream-title { font-size: 19px; padding: 10px 20px 10px 14px; }
+@keyframes stream-in { from { opacity: 0; transform: translateY(12px); } }
+@media (prefers-reduced-motion: reduce) {
+  .stream-toast { animation: none; }
+}
+
+/* ---- momentum, under the match strip ------------------------------------------ */
+.stream-momentum {
+  position: absolute; top: 80px; left: 50%; transform: translateX(-50%);
+  z-index: 7; pointer-events: none;
+  width: 300px; display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.stream-mbar {
+  position: relative; display: flex; width: 100%; height: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.6); border-radius: 4px; overflow: hidden;
+  background: var(--surface-2);
+}
+.stream-mbar i { display: block; height: 100%; transition: width 0.8s ease; }
+/* The middle: where neither side has the upper hand. */
+.stream-mbar::after {
+  content: ""; position: absolute; left: 50%; top: 0; bottom: 0; width: 2px;
+  margin-left: -1px; background: #fff; opacity: 0.85;
+}
+.stream-mtxt {
+  background: rgba(9, 11, 15, 0.85); border-radius: var(--radius-sm);
+  padding: 1px 8px; font-size: 11px; font-weight: 600; color: var(--ink); white-space: nowrap;
+}
+
+/* ---- the time-lapse's ticket graph, where the timeline was ---------------------- */
+html.stream-timelapse #timeline-bar { display: none !important; }
+.stream-strip {
+  position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%);
+  z-index: 8; pointer-events: none;
+  background: rgba(9, 11, 15, 0.9);
+  border: 1px solid var(--border-strong); border-radius: var(--radius);
+  padding: 8px 14px 10px; box-shadow: var(--shadow);
+}
+.stream-strip svg { display: block; }
+.stream-strip-head {
+  display: flex; justify-content: space-between; margin-bottom: 4px;
+  font-size: 12px; color: var(--ink-mute); font-variant-numeric: tabular-nums;
+}
+.stream-strip-head b { color: var(--ink); }
+
+/* ---- the end card ---------------------------------------------------------------- */
+.stream-endcard {
+  position: absolute; inset: 0; z-index: 13;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+  background: rgba(4, 5, 8, 0.8);
+}
+.stream-endcard canvas {
+  width: min(92%, calc((100vh - 110px) * 16 / 9)); aspect-ratio: 16 / 9;
+  border-radius: 8px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+}
+.stream-endcard-btns { display: flex; gap: 8px; }
+.stream-endcard-btns button {
+  background: var(--surface-2); color: var(--ink);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-chip);
+  padding: 7px 16px; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+}
+.stream-endcard-btns button:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ---- the pen ------------------------------------------------------------------- */
+html.stream-pen #map { cursor: crosshair; }
+
+/* ---- clean feed: the map and the scores, in 16:9, none of the controls ---------- */
+html.stream-clean #root-grid:has(> #stage) { place-items: center; background: #000; }
+html.stream-clean #stage {
+  width: min(100vw, calc(100vh * 16 / 9));
+  height: min(100vh, calc(100vw * 9 / 16));
+}
+html.stream-clean #hud,
+html.stream-clean #controls,
+html.stream-clean .player-search,
+html.stream-clean #timeline-bar,
+html.stream-clean #tooltip,
+html.stream-clean .stream-dock,
+html.stream-clean .stream-endcard-btns { display: none !important; }
+/* Read from a video, not from an arm's length: everything a size up. */
+html.stream-clean #team-bar,
+html.stream-clean #killfeed,
+html.stream-clean .stream-lower { zoom: 1.25; }
+html.stream-clean .stream-momentum { top: 100px; zoom: 1.25; }
+/* Enlarged, the feed would take most of the right-hand side: keep it shorter. */
+html.stream-clean #killfeed { max-height: 34vh; }
+html.stream-clean .stream-endcard canvas { width: 100%; border-radius: 0; }
+/* The way out, for whoever has no keyboard at hand: shown when pointed at. */
+.stream-clean-exit {
+  position: absolute; top: 0; right: 0; z-index: 14;
+  padding: 10px 16px; border: 0; border-bottom-left-radius: var(--radius);
+  background: rgba(9, 11, 15, 0.9); color: var(--ink);
+  font: inherit; font-size: 12px; font-weight: 600; cursor: pointer;
+  opacity: 0; transition: opacity 0.15s;
+}
+.stream-clean-exit:hover, .stream-clean-exit:focus-visible { opacity: 1; }
+
+/* ---- one element on a clear page, for an OBS browser source --------------------- */
+html.stream-overlay, html.stream-overlay body, html.stream-overlay #root,
+html.stream-overlay #root-grid, html.stream-overlay #stage { background: transparent !important; }
+html.stream-overlay #home, html.stream-overlay #live-waiting,
+html.stream-overlay #stage > * { display: none !important; }
+html.stream-overlay-killfeed #stage > #killfeed {
+  display: flex !important;
+  inset: 0 auto auto 0; max-height: 100vh;
+}
+html.stream-overlay-tickets #stage > #team-bar { display: flex !important; top: 0; }

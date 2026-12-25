@@ -21,6 +21,7 @@ import { DEFAULT_VIEW } from "../state/types";
 import type { RallyPoint, Snapshot, ViewState } from "../state/types";
 import { burnedAt, ghostRally, type RallyRecord } from "../state/rallyBurns";
 import type { SelectedInfo } from "../state/viewerStore";
+import { drawStreamLayers } from "../stream/layers";
 
 interface Props {
   onHover: (hit: Hit | null, cssX: number, cssY: number) => void;
@@ -270,6 +271,8 @@ export function MapCanvas({ onHover, onLeave, onClick }: Props) {
           s.selectedInfo, hoverRallyRef.current, nowMs);
         renderScene(ctx, drawn, rview, cs, s.layers, followHl,
                     rulerRef.current, rallies.overlay);
+        // Fork: the streamer tools' map layers. Nothing unless Stream is on.
+        drawStreamLayers(ctx, drawn, rview, cs, nowMs);
         displayRef.current = { snap: drawn, view: rview,
                                ghosts: s.layers.rallies ? rallies.ghosts : [] };
       } else {

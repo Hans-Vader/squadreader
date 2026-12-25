@@ -29,6 +29,7 @@ import { useKillFeed } from "./killfeed/useKillFeed";
 import { useReplayKillFeed } from "./killfeed/useReplayKillFeed";
 import { useViewerStore } from "./state/viewerStore";
 import { LiveAccess } from "./live/LiveAccess";
+import { StreamLayer } from "./stream/StreamTools";
 
 export default function App() {
   const mode = useViewerStore((s) => s.mode);
@@ -187,6 +188,7 @@ export default function App() {
           <InfoPanel />
           <KillFeed />
           <TimelineBar />
+          <StreamLayer />
         </div>
       )}
       {/* Dialogs/overlays stay mounted OUTSIDE the mode branch so Home can

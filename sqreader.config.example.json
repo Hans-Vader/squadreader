@@ -69,7 +69,7 @@
   "push_backlog_dir": null,
 
   "_live_comment": [
-    "Moderator-only LIVE map. OFF unless live_password (or SQREADER_LIVE_PASSWORD_HASH) is set.",
+    "Moderator-only LIVE map. OFF unless live_password (or SQREADER_LIVE_PASSWORD) is set.",
     "Whoever knows it sees BOTH teams in real time: give it to moderators only.",
     "Best a hash from `python3 -m sqreader.live hash` (a line starting with scrypt:);",
     "a plain-text password works too. Either way it is a CREDENTIAL: chmod 600 this file.",

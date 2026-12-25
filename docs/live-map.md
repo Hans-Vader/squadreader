@@ -18,24 +18,29 @@ there is nothing to watch; the map waits and opens the next round by itself.
 
 ## Enable
 
-1. Pick a password and turn it into a hash:
+1. Pick a password and, better, turn it into a hash:
 
        python3 -m sqreader.live hash                                                          # native
        docker compose run --rm --no-deps --entrypoint python3 sqreader -m sqreader.live hash   # Docker
 
-   It asks twice and prints one line that starts with `scrypt:`. A long random
+   It asks twice and prints one line that starts with `scrypt:`. The plain
+   password works wherever the hash does; the hash keeps it out of the files
+   and the environment other people can read. A long random
    password is still the better choice: logins are throttled, but whoever gets
    hold of the hash can try passwords offline as fast as scrypt allows. One way
    to make one: `python3 -c 'import secrets; print(secrets.token_urlsafe(24))'`
-2. Put the hash where the reader finds it, either
-   - **Docker:** `SQREADER_LIVE_PASSWORD_HASH=scrypt:…` in `.env`, or
+2. Put the hash (or the password) where the reader finds it, either
+   - **Docker:** `SQREADER_LIVE_PASSWORD=scrypt:…` in `.env`, or
    - **any install:** `"live_password": "scrypt:…"` in `sqreader.config.json`,
-     and `chmod 600` the file. A plain-text password works there as well.
+     and `chmod 600` the file.
      Under Docker, uncomment the `./sqreader.config.json:/app/sqreader.config.json:ro`
      line in `docker-compose.yml`.
 
-   The environment wins when both are set, and it takes only a hash: anyone
-   who can run `docker inspect` reads it.
+   The environment wins when both are set. Anyone who can run `docker inspect`
+   reads it, which is the reason to put a hash there. For a plain password in
+   `.env`: Compose expands `$` there, so put the password in single quotes
+   (`SQREADER_LIVE_PASSWORD='pa$$word'`) and it is taken as written. A value
+   that starts with `scrypt:` is always read as a hash.
 3. Restart the reader between two rounds (`docker compose up -d` after editing
    `.env`). The log says `live map enabled for moderators (password from …)`.
 
@@ -83,9 +88,9 @@ that the log says `password reloaded` and that the old password is refused.
 If the file cannot be read or holds no valid password, **nobody** can log in
 until it is fixed and SIGHUP is sent again. The log line names the reason.
 
-**`SQREADER_LIVE_PASSWORD_HASH` in the environment:** a running process never
+**`SQREADER_LIVE_PASSWORD` in the environment:** a running process never
 sees a changed environment. SIGHUP still logs everyone out and says the
-password is `UNCHANGED (environment …)`; a new hash takes a restart between
+password is `UNCHANGED (environment …)`; a new value takes a restart between
 two rounds: edit `.env`, then `docker compose up -d`.
 
 SIGHUP only does this while the live map is on. A reader that started without
@@ -198,7 +203,7 @@ they are recorded.
 
 | Line | Meaning |
 |---|---|
-| `live map enabled for moderators (password from SQREADER_LIVE_PASSWORD_HASH)`, `… (password from live_password)` | at startup: the live map is on, and where its password came from |
+| `live map enabled for moderators (password from SQREADER_LIVE_PASSWORD)`, `… (password from live_password)` | at startup: the live map is on, and where its password came from |
 | `live map disabled: <source> <rule>` | at startup: the password was rejected and there is no live map; the rule is named, the value never |
 | `live map disabled: it needs --recordings-dir` | at startup: there is a password, but nothing is recorded, so there is no round to show |
 | `live: login ok from <ip> (session <id>)` | a moderator logged in |
@@ -209,7 +214,7 @@ they are recorded.
 | `live: stream refused from <ip> (10/10 in use)` | more than 10 live maps at once |
 | `live: SIGHUP: all sessions revoked, password reloaded` | the file held a different password; everyone was logged out |
 | `live: SIGHUP: all sessions revoked; live_password in <path> is UNCHANGED` | everyone was logged out, but the file still holds the old password; expected for a plain revoke, a problem after an edit (see the Docker bind mount above) |
-| `live: SIGHUP: all sessions revoked; password from SQREADER_LIVE_PASSWORD_HASH is UNCHANGED (environment: change it with a restart between rounds)` | everyone was logged out; the password comes from the environment, which a running process cannot reload |
+| `live: SIGHUP: all sessions revoked; password from SQREADER_LIVE_PASSWORD is UNCHANGED (environment: change it with a restart between rounds)` | everyone was logged out; the password comes from the environment, which a running process cannot reload |
 | `live: SIGHUP: all sessions revoked; NO valid live_password in <path> (<why>), logins disabled until fixed` | the file cannot be read or holds no valid password, and nobody can log in until it is fixed and SIGHUP is sent again; `<why>` is an error type such as `FileNotFoundError` or `JSONDecodeError`, or the rule the value broke; `<path>` is `None` if the path itself could not be found |
 
 A login or a stream from an address you do not know means the password has

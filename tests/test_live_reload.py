@@ -79,16 +79,16 @@ def test_a_broken_config_fails_closed_and_says_why(tmp_path, monkeypatch, caplog
                     f"({why}), logins disabled until fixed") in caplog.record_tuples
 
 
-def test_sighup_with_an_environment_hash_revokes_and_keeps_it(monkeypatch, caplog):
-    h = live.hash_password(PW)
-    monkeypatch.setenv(live.ENV_HASH, h)
+@pytest.mark.parametrize("h", [live.hash_password(PW), PW], ids=["hash", "plain"])
+def test_sighup_with_an_environment_password_revokes_and_keeps_it(h, monkeypatch, caplog):
+    monkeypatch.setenv(live.ENV_PASSWORD, h)
     monkeypatch.setenv("SQREADER_CONFIG", "/nonexistent/never-read.json")
     lm = live.LiveMap(h)
     _, token = lm.access.login(PW, "c", [])
     lm.reload()
     assert not lm.access.valid(token)
     assert lm.access.login(PW, "c", [])[0] == "ok"
-    assert _warning(f"live: SIGHUP: all sessions revoked; password from {live.ENV_HASH} is "
+    assert _warning(f"live: SIGHUP: all sessions revoked; password from {live.ENV_PASSWORD} is "
                     "UNCHANGED (environment: change it with a restart between rounds)"
                     ) in caplog.record_tuples
 

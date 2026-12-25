@@ -109,7 +109,7 @@ def test_meta_before_the_first_frame_falls_back_to_the_start(setup):
 
 
 def test_live_needs_recordings(caplog, tmp_path, monkeypatch):
-    monkeypatch.delenv(live.ENV_HASH, raising=False)
+    monkeypatch.delenv(live.ENV_PASSWORD, raising=False)
     assert live.live_from_config(PW, None) is None
     assert "live map disabled: it needs --recordings-dir" in caplog.text
     assert isinstance(live.live_from_config(PW, tmp_path), live.LiveMap)

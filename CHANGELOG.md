@@ -7,6 +7,12 @@ follows [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- A live map for moderators. Upstream ships no live view, because a map of
+  both teams in real time lets players ghost. Here the running round plays in
+  the replay player behind a shared password: a LIVE button returns to the
+  newest frame, and the next round opens by itself. It is off unless
+  `live_password` or `SQREADER_LIVE_PASSWORD_HASH` is set, and it needs
+  `--recordings-dir`. See [docs/live-map.md](docs/live-map.md).
 - Oskil River, the map Squad 10.7 brings. Its nine layers (AAS, RAAS and
   Invasion v1/v2, Skirmish v1, Seed v1/v2) get bounds, objectives and the
   minimap, all taken from SquadCalc like the other maps. Its Automation layer

@@ -55,7 +55,7 @@ def test_with_a_password_post_elsewhere_is_byte_identical(tmp_path):
 
 
 def test_invalid_config_disables_live_and_never_logs_the_value(caplog, monkeypatch, tmp_path):
-    monkeypatch.delenv(live.ENV_HASH, raising=False)
+    monkeypatch.delenv(live.ENV_PASSWORD, raising=False)
     caplog.set_level("INFO", logger="sqreader.live")
     assert live.live_from_config(None, tmp_path) is None
     assert caplog.text == ""
@@ -64,10 +64,15 @@ def test_invalid_config_disables_live_and_never_logs_the_value(caplog, monkeypat
     assert "padded-secret" not in caplog.text
     assert isinstance(live.live_from_config(PW, tmp_path), live.LiveMap)
     assert "live map enabled for moderators (password from live_password)" in caplog.text
-    monkeypatch.setenv(live.ENV_HASH, "plain-secret-in-the-env")
+    monkeypatch.setenv(live.ENV_PASSWORD, "plain-secret-in-the-env")
+    lm = live.live_from_config(PW, tmp_path)
+    assert lm.access.login("plain-secret-in-the-env", "c", [])[0] == "ok"
+    assert f"live map enabled for moderators (password from {live.ENV_PASSWORD})" in caplog.text
+    monkeypatch.setenv(live.ENV_PASSWORD, " padded-env-secret")
     assert live.live_from_config(PW, tmp_path) is None
-    assert f"live map disabled: {live.ENV_HASH} must be a hash" in caplog.text
-    assert "plain-secret-in-the-env" not in caplog.text
+    assert (f"live map disabled: {live.ENV_PASSWORD} has leading or trailing whitespace"
+            in caplog.text)
+    assert "secret-in-the-env" not in caplog.text and "padded-env-secret" not in caplog.text
 
 
 def test_legacy_live_paths_stay_404_with_live_enabled(tmp_path):

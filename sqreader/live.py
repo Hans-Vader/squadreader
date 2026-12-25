@@ -2,8 +2,8 @@
 
 Upstream removed the live view from the public build (tests/test_public_no_live.py)
 because a live map shows every player of both teams in real time. This module
-brings it back behind a login: one shared password (a scrypt hash in
-SQREADER_LIVE_PASSWORD_HASH, or live_password in sqreader.config.json), an
+brings it back behind a login: one shared password (SQREADER_LIVE_PASSWORD in
+the environment, or live_password in sqreader.config.json; plain or a scrypt hash), an
 in-memory session cookie, and the running round's growing .sqrx, streamed from
 any point and then followed as the recorder appends to it. The viewer plays it
 like any replay, with "live" a few seconds behind its newest frame.
@@ -59,7 +59,7 @@ MAX_COOKIE_VALUES = 8             # sqr_live values read from one request
 
 COOKIE = "sqr_live"
 
-ENV_HASH = "SQREADER_LIVE_PASSWORD_HASH"
+ENV_PASSWORD = "SQREADER_LIVE_PASSWORD"
 SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**14, 8, 1
 
 # Reasons a value is unusable. They never contain the value, which is a
@@ -67,7 +67,6 @@ SCRYPT_N, SCRYPT_R, SCRYPT_P = 2**14, 8, 1
 _NOT_STR = "must be a string"
 _PADDED = "has leading or trailing whitespace"
 _BAD_HASH = "is not a valid scrypt hash"
-_NOT_HASH = "must be a hash from `python3 -m sqreader.live hash`"
 
 
 def _b64(raw: bytes) -> str:
@@ -108,12 +107,11 @@ def parse_hash(value: str) -> Optional[tuple[int, int, int, bytes, bytes]]:
     return n, r, p, salt, key
 
 
-def validate_password(value: Any, *,
-                      hash_only: bool = False) -> tuple[Optional[str], Optional[str]]:
+def validate_password(value: Any) -> tuple[Optional[str], Optional[str]]:
     """(secret, None) if usable, (None, reason) if not, (None, None) if unset.
 
-    The secret is a scrypt hash, or a plain password of any length unless
-    `hash_only`. The reason never contains the value: it is a credential.
+    The secret is a scrypt hash, or a plain password of any length. The reason
+    never contains the value: it is a credential.
     """
     if value is None or value == "":
         return None, None
@@ -123,18 +121,16 @@ def validate_password(value: Any, *,
         return None, _PADDED
     if value.startswith("scrypt:"):
         return (value, None) if parse_hash(value) else (None, _BAD_HASH)
-    if hash_only:
-        return None, _NOT_HASH
     return value, None
 
 
 def password_from(config_value: Any) -> tuple[Optional[str], Optional[str], str]:
-    """(secret, reason, source): a non-empty SQREADER_LIVE_PASSWORD_HASH wins over
-    live_password, and only a hash may stand there."""
-    env = os.environ.get(ENV_HASH)
+    """(secret, reason, source): a non-empty SQREADER_LIVE_PASSWORD wins over
+    live_password. Either may hold a hash or the plain password."""
+    env = os.environ.get(ENV_PASSWORD)
     if env:
-        secret, reason = validate_password(env, hash_only=True)
-        return secret, reason, ENV_HASH
+        secret, reason = validate_password(env)
+        return secret, reason, ENV_PASSWORD
     secret, reason = validate_password(config_value)
     return secret, reason, "live_password"
 
@@ -433,7 +429,7 @@ class LiveMap:
         """Revoke every session and re-read the password. Fails closed: a file
         that cannot be read, or holds no valid password, disables logins.
 
-        A hash in SQREADER_LIVE_PASSWORD_HASH wins, as at startup. The
+        A password in SQREADER_LIVE_PASSWORD wins, as at startup. The
         environment of a running process never changes, so then this only
         revokes, and says so. Otherwise the log says which of three things
         happened. A file that still holds the old password (a Docker
@@ -442,11 +438,11 @@ class LiveMap:
         reason: an error TYPE or a rule, never a message, which could quote the
         file, and never the value.
         """
-        env = os.environ.get(ENV_HASH)
+        env = os.environ.get(ENV_PASSWORD)
         if env:
-            self.access.reset(validate_password(env, hash_only=True)[0])
+            self.access.reset(validate_password(env)[0])
             log.warning("live: SIGHUP: all sessions revoked; password from %s is UNCHANGED "
-                        "(environment: change it with a restart between rounds)", ENV_HASH)
+                        "(environment: change it with a restart between rounds)", ENV_PASSWORD)
             return
         path = None
         why = None
@@ -642,7 +638,7 @@ class LiveMap:
 
 
 def live_from_config(value: Any, recordings_dir: Any) -> Optional[LiveMap]:
-    """The live map for this config value (or the environment's hash), or None,
+    """The live map for this config value (or the environment's), or None,
     and then it does not exist. It plays the round being recorded, so without
     recordings there is nothing to show."""
     secret, reason, source = password_from(value)
@@ -658,7 +654,7 @@ def live_from_config(value: Any, recordings_dir: Any) -> Optional[LiveMap]:
 
 
 def main(argv: Optional[list[str]] = None) -> int:
-    """`python3 -m sqreader.live hash`: print the hash for SQREADER_LIVE_PASSWORD_HASH
+    """`python3 -m sqreader.live hash`: print the hash for SQREADER_LIVE_PASSWORD
     (or live_password). Asks twice, never echoes, never prints the password."""
     import getpass
     args = sys.argv[1:] if argv is None else argv

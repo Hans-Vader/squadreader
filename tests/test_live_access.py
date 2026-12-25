@@ -35,12 +35,6 @@ def test_a_password_of_any_length_is_accepted():
     assert live.Access("x").login("x", "c", [])[0] == "ok"
 
 
-def test_plain_text_is_refused_where_only_a_hash_may_stand():
-    assert live.validate_password(PW, hash_only=True) == (None, live._NOT_HASH)
-    h = live.hash_password(PW)
-    assert live.validate_password(h, hash_only=True) == (h, None)
-
-
 def test_a_hash_logs_in_with_its_password_only():
     h = live.hash_password(PW)
     assert h.startswith("scrypt:16384:8:1:")
@@ -87,16 +81,23 @@ def test_reset_with_the_same_hash_says_unchanged():
     assert a.reset(live.hash_password(PW)) is True     # same password, new salt: new value
 
 
-def test_the_environment_hash_wins_over_live_password(monkeypatch):
+def test_the_environment_password_wins_over_live_password(monkeypatch):
+    assert live.ENV_PASSWORD == "SQREADER_LIVE_PASSWORD"
     h = live.hash_password(PW)
-    monkeypatch.setenv(live.ENV_HASH, h)
-    assert live.password_from("some-other-password") == (h, None, live.ENV_HASH)
-    monkeypatch.setenv(live.ENV_HASH, PW)               # plain text there is refused
-    assert live.password_from(PW) == (None, live._NOT_HASH, live.ENV_HASH)
-    monkeypatch.setenv(live.ENV_HASH, h + "\n")         # pasted with its newline
-    assert live.password_from(PW) == (None, live._PADDED, live.ENV_HASH)
-    monkeypatch.setenv(live.ENV_HASH, "")               # Compose's ${…:-} when unset
+    monkeypatch.setenv(live.ENV_PASSWORD, h)
+    assert live.password_from("some-other-password") == (h, None, live.ENV_PASSWORD)
+    monkeypatch.setenv(live.ENV_PASSWORD, PW)           # plain text works there too
+    assert live.password_from("some-other-password") == (PW, None, live.ENV_PASSWORD)
+    monkeypatch.setenv(live.ENV_PASSWORD, h + "\n")     # pasted with its newline
+    assert live.password_from(PW) == (None, live._PADDED, live.ENV_PASSWORD)
+    monkeypatch.setenv(live.ENV_PASSWORD, "")           # Compose's ${…:-} when unset
     assert live.password_from(PW) == (PW, None, "live_password")
+
+
+def test_the_old_environment_name_is_no_longer_read(monkeypatch):
+    monkeypatch.delenv(live.ENV_PASSWORD, raising=False)
+    monkeypatch.setenv("SQREADER_LIVE_PASSWORD_HASH", live.hash_password(PW))
+    assert live.password_from(None) == (None, None, "live_password")
 
 
 def test_the_hash_command_prints_a_working_hash(monkeypatch, capsys):
